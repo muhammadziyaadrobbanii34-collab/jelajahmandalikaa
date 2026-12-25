@@ -1,0 +1,1022 @@
+<!DOCTYPE html>
+<html lang="id" class="scroll-smooth">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Mandalika Shuttle — Transportasi Wisata Resmi Kawasan Mandalika</title>
+
+  <!-- Google Fonts: Plus Jakarta Sans & Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            display: ['Plus Jakarta Sans', 'Inter', 'sans-serif']
+          },
+          colors: {
+            brand: {
+              dark: '#063d3a',
+              primary: '#0f766e',
+              deep: '#0d6b6e',
+              hover: '#0a585a',
+              light: '#e6f4f2',
+              soft: '#f0f9f8'
+            },
+            sun: {
+              400: '#fbbf24',
+              500: '#f59e0b',
+              600: '#d97706'
+            }
+          }
+        }
+      }
+    };
+  </script>
+
+  <!-- Leaflet.js CSS & JS (OpenStreetMap) -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+  <!-- Font Awesome Icons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+
+  <!-- QRCode.js CDN untuk E-Tiket Digital -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+
+  <style>
+    body { font-family: 'Inter', sans-serif; color: #0f2e2c; }
+    h1, h2, h3, .font-display { font-family: 'Plus Jakarta Sans', 'Inter', sans-serif; }
+
+    .hero-bg {
+      background-image:
+        linear-gradient(105deg, rgba(6, 61, 58, 0.88) 0%, rgba(13, 107, 110, 0.68) 50%, rgba(6, 61, 58, 0.35) 100%),
+        url('https://images.unsplash.com/photo-1589394815804-964ed0be2eb5?auto=format&fit=crop&w=1920&q=80');
+      background-size: cover;
+      background-position: center;
+    }
+
+    .reveal {
+      opacity: 0;
+      transform: translateY(20px);
+      transition: all 0.6s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .reveal.visible { opacity: 1; transform: translateY(0); }
+
+    #map { height: 430px; width: 100%; border-radius: 1rem; z-index: 1; }
+    @media (max-width: 640px) { #map { height: 320px; } }
+    .custom-pin {
+      display: flex; align-items: center; justify-content: center;
+      border-radius: 9999px; font-weight: 800; font-size: 11px; color: #fff;
+      border: 3px solid #fff; box-shadow: 0 4px 12px rgba(0,0,0,0.3);
+    }
+
+    @keyframes modalPop {
+      from { opacity: 0; transform: scale(0.96) translateY(10px); }
+      to { opacity: 1; transform: scale(1) translateY(0); }
+    }
+    .modal-pop { animation: modalPop 0.25s ease-out forwards; }
+
+    .seat-btn { transition: all 0.15s ease; }
+    .seat-btn:hover:not(:disabled) { transform: translateY(-2px); }
+
+    @media print {
+      body * { visibility: hidden; }
+      #ticketPrintArea, #ticketPrintArea * { visibility: visible; }
+      #ticketPrintArea {
+        position: fixed;
+        inset: 0;
+        margin: 0;
+        padding: 24px;
+        background: #fff;
+        z-index: 9999;
+      }
+      .no-print { display: none !important; }
+    }
+  </style>
+</head>
+<body class="bg-[#f7fbfa] antialiased">
+
+  <!-- ==================== NAVBAR ==================== -->
+  <header class="sticky top-0 z-50 bg-white/95 backdrop-blur-md border-b border-slate-100 shadow-[0_2px_12px_rgba(0,0,0,0.04)]">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 sm:h-[72px] flex items-center justify-between gap-4">
+      <a href="#beranda" class="flex items-center gap-2.5 shrink-0">
+        <svg class="w-10 h-10 sm:w-11 sm:h-11" viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <circle cx="31" cy="14" r="6" fill="#f59e0b"/>
+          <path d="M4 31L15 17L24 27L31 20L44 31V34C44 35.1 43.1 36 42 36H6C4.9 36 4 35.1 4 34V31Z" fill="#0d6b6e"/>
+          <path d="M15 17L20 23L16 25L12 22L15 17Z" fill="#14b8a6"/>
+          <path d="M6 34C11 30 16 38 22 34C28 30 33 38 42 33" stroke="#e6f4f2" stroke-width="2.6" stroke-linecap="round"/>
+          <path d="M9 39C14 36 19 41 25 38C31 35 36 40 41 37" stroke="#0f766e" stroke-width="2.4" stroke-linecap="round"/>
+        </svg>
+        <div class="font-display text-lg sm:text-xl tracking-tight leading-none">
+          <span class="font-extrabold text-brand-dark">Mandalika</span><span class="font-semibold text-brand-primary"> Shuttle</span>
+        </div>
+      </a>
+
+      <nav class="hidden lg:flex items-center gap-7 text-[14px] font-semibold text-slate-600">
+        <a href="#beranda" class="text-brand-primary border-b-2 border-brand-primary pb-1">Beranda</a>
+        <a href="#destinasi" class="hover:text-brand-primary transition pb-1">Destinasi</a>
+        <a href="#peta" class="hover:text-brand-primary transition pb-1">Peta Rute</a>
+        <a href="#jadwal" class="hover:text-brand-primary transition pb-1">Jadwal</a>
+        <a href="#cara-naik" class="hover:text-brand-primary transition pb-1">Cara Naik</a>
+      </nav>
+
+      <div class="flex items-center gap-2.5 sm:gap-3">
+        <button id="openMyTicketsBtn" class="hidden sm:inline-flex items-center gap-2 px-3.5 py-2 rounded-xl border border-brand-primary/30 text-brand-primary hover:bg-brand-light text-xs sm:text-sm font-bold transition relative">
+          <i class="fa-solid fa-ticket"></i>
+          <span>Tiket Saya</span>
+          <span id="ticketCountBadge" class="hidden absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-sun-500 text-white text-[10px] font-extrabold items-center justify-center shadow">0</span>
+        </button>
+
+        <button id="openFeedbackBtn" class="inline-flex items-center gap-2 px-3.5 sm:px-5 py-2 sm:py-2.5 rounded-xl bg-brand-primary hover:bg-brand-hover text-white text-xs sm:text-sm font-bold shadow-sm transition">
+          <i class="fa-regular fa-comment-dots"></i>
+          <span class="hidden sm:inline">Aduan & Saran</span>
+          <span class="sm:hidden">Aduan</span>
+        </button>
+
+        <button id="mobileMenuBtn" class="lg:hidden p-2 rounded-lg text-slate-600 hover:bg-slate-100" aria-label="Menu">
+          <i class="fa-solid fa-bars text-lg"></i>
+        </button>
+      </div>
+    </div>
+
+    <div id="mobileMenu" class="hidden lg:hidden bg-white border-t border-slate-100 px-4 py-3 space-y-1.5 text-sm font-semibold text-slate-700">
+      <a href="#beranda" class="block py-2 text-brand-primary">Beranda</a>
+      <a href="#destinasi" class="block py-2 hover:text-brand-primary">Destinasi</a>
+      <a href="#peta" class="block py-2 hover:text-brand-primary">Peta Rute</a>
+      <a href="#jadwal" class="block py-2 hover:text-brand-primary">Jadwal</a>
+      <a href="#cara-naik" class="block py-2 hover:text-brand-primary">Cara Naik</a>
+      <button id="openMyTicketsMobileBtn" class="w-full mt-2 py-2.5 rounded-xl border border-brand-primary/30 text-brand-primary bg-brand-light/50 flex items-center justify-center gap-2">
+        <i class="fa-solid fa-ticket"></i> Tiket Saya
+      </button>
+    </div>
+  </header>
+
+  <!-- ==================== HERO SECTION ==================== -->
+  <section id="beranda" class="relative">
+    <div class="hero-bg pt-14 sm:pt-20 pb-28 sm:pb-36 relative overflow-hidden">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
+        <div class="max-w-2xl">
+          <div class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/15 backdrop-blur-md border border-white/25 text-xs font-bold tracking-wider text-amber-200 uppercase mb-4">
+            <i class="fa-solid fa-location-dot text-sun-400"></i>
+            Lombok Tengah, Nusa Tenggara Barat
+          </div>
+
+          <h1 class="font-display text-4xl sm:text-5xl lg:text-6xl font-extrabold text-white leading-[1.08] tracking-tight drop-shadow-sm">
+            Jelajahi<br />
+            <span class="relative inline-block text-sun-400">
+              Mandalika
+              <svg class="absolute -bottom-2.5 left-0 w-full h-4" viewBox="0 0 300 20" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <path d="M4 14C78 4 218 2 296 12" stroke="#fbbf24" stroke-width="5" stroke-linecap="round"/>
+              </svg>
+            </span>
+          </h1>
+
+          <p class="mt-6 text-base sm:text-lg text-teal-50/95 font-medium max-w-xl leading-relaxed">
+            Cara paling nyaman, terjadwal, dan terjangkau menikmati pantai pasir putih, perbukitan eksotis, budaya Suku Sasak, hingga Sirkuit Internasional Mandalika langsung dari Bazaar Mandalika.
+          </p>
+
+          <div class="mt-7 flex flex-wrap items-center gap-3 text-xs sm:text-sm font-semibold text-white">
+            <span class="inline-flex items-center gap-2 px-3.5 py-2 rounded-full bg-white/15 backdrop-blur-sm border border-white/20">
+              <i class="fa-solid fa-tag text-sun-400"></i> Tarif Tetap Rp 25.000 / Orang
+            </span>
+            <span class="inline-flex items-center gap-2 px-3.5 py-2 rounded-full bg-white/15 backdrop-blur-sm border border-white/20">
+              <i class="fa-solid fa-van-shuttle text-sun-400"></i> Armada AC 19 Kursi
+            </span>
+            <span class="inline-flex items-center gap-2 px-3.5 py-2 rounded-full bg-white/15 backdrop-blur-sm border border-white/20">
+              <i class="fa-solid fa-clock text-sun-400"></i> Setiap Hari 08.00–20.00 WITA
+            </span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ==================== FLOATING CARD "RENCANAKAN PERJALANAN" ==================== -->
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 -mt-16 sm:-mt-20 relative z-20">
+      <form id="plannerForm" class="bg-white rounded-2xl sm:rounded-3xl shadow-[0_18px_45px_rgba(6,61,58,0.12)] border border-slate-100 p-5 sm:p-7">
+        <div class="flex flex-wrap items-center justify-between gap-3 mb-5">
+          <div class="flex items-center gap-2.5">
+            <div class="w-9 h-9 rounded-xl bg-brand-light text-brand-primary flex items-center justify-center">
+              <i class="fa-solid fa-bus-simple text-base"></i>
+            </div>
+            <h2 class="font-display text-lg sm:text-xl font-extrabold text-brand-dark">Rencanakan perjalanan</h2>
+          </div>
+          <span class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-amber-50 border border-amber-200 text-amber-800 text-xs font-bold">
+            <i class="fa-solid fa-ticket text-sun-500"></i> Tarif Rp 25.000 / penumpang
+          </span>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-3.5 items-end">
+          <div class="lg:col-span-3">
+            <label for="planFrom" class="block text-xs font-bold text-slate-600 mb-1.5">Dari</label>
+            <select id="planFrom" class="w-full pl-3.5 pr-8 py-3 rounded-xl border border-slate-200 bg-slate-50/70 focus:bg-white focus:ring-2 focus:ring-brand-primary focus:border-brand-primary outline-none text-sm font-semibold text-brand-dark"></select>
+          </div>
+
+          <div class="lg:col-span-3">
+            <label for="planTo" class="block text-xs font-bold text-slate-600 mb-1.5">Tujuan</label>
+            <div class="flex items-center gap-1.5">
+              <button type="button" id="swapRouteBtn" title="Tukar titik awal & tujuan"
+                class="hidden sm:flex shrink-0 w-9 h-11 rounded-xl border border-slate-200 bg-white hover:bg-brand-light text-brand-primary items-center justify-center transition">
+                <i class="fa-solid fa-right-left text-xs"></i>
+              </button>
+              <select id="planTo" class="w-full pl-3.5 pr-8 py-3 rounded-xl border border-slate-200 bg-slate-50/70 focus:bg-white focus:ring-2 focus:ring-brand-primary focus:border-brand-primary outline-none text-sm font-semibold text-brand-dark"></select>
+            </div>
+          </div>
+
+          <div class="lg:col-span-2">
+            <label for="planDate" class="block text-xs font-bold text-slate-600 mb-1.5">Tanggal</label>
+            <input type="date" id="planDate" required
+              class="w-full px-3.5 py-3 rounded-xl border border-slate-200 bg-slate-50/70 focus:bg-white focus:ring-2 focus:ring-brand-primary focus:border-brand-primary outline-none text-sm font-semibold text-brand-dark" />
+          </div>
+
+          <div class="lg:col-span-2">
+            <label for="planTime" class="block text-xs font-bold text-slate-600 mb-1.5">Jam (WITA)</label>
+            <select id="planTime" class="w-full px-3.5 py-3 rounded-xl border border-slate-200 bg-slate-50/70 focus:bg-white focus:ring-2 focus:ring-brand-primary focus:border-brand-primary outline-none text-sm font-semibold text-brand-dark"></select>
+          </div>
+
+          <div class="lg:col-span-2">
+            <button type="submit"
+              class="w-full py-3 px-4 rounded-xl bg-brand-primary hover:bg-brand-hover text-white font-bold text-sm shadow-md shadow-teal-900/15 transition flex items-center justify-center gap-2">
+              <i class="fa-solid fa-magnifying-glass"></i> Cari Jadwal
+            </button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </section>
+
+  <!-- ==================== HASIL JADWAL DINAMIS ==================== -->
+  <section id="jadwal" class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-16 pb-10 reveal">
+    <div class="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-6">
+      <div>
+        <span class="text-xs font-bold uppercase tracking-wider text-brand-primary">Jadwal Keberangkatan</span>
+        <h2 class="font-display text-2xl sm:text-3xl font-extrabold text-brand-dark mt-1">Pilih Jadwal Shuttle</h2>
+        <p id="scheduleSummaryText" class="text-sm text-slate-600 mt-1">Menampilkan jadwal keberangkatan sesuai rute dan jam pilihan Anda.</p>
+      </div>
+      <div class="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-brand-light text-brand-dark text-xs font-bold border border-brand-primary/15">
+        <i class="fa-solid fa-circle-check text-brand-primary"></i>
+        Satu Tarif Terpadu: <span class="text-brand-primary text-sm ml-1">Rp 25.000 / kursi</span>
+      </div>
+    </div>
+
+    <div id="scheduleResults" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5"></div>
+  </section>
+
+  <!-- ==================== DESTINASI WISATA ==================== -->
+  <section id="destinasi" class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 reveal">
+    <div class="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-8">
+      <div>
+        <span class="text-xs font-bold uppercase tracking-wider text-brand-primary">6 Destinasi Unggulan</span>
+        <h2 class="font-display text-2xl sm:text-3xl font-extrabold text-brand-dark mt-1">Destinasi Wisata Mandalika</h2>
+        <p class="text-sm text-slate-600 mt-1">Klik salah satu destinasi untuk langsung melihat rute dan jadwal dari titik keberangkatan Anda.</p>
+      </div>
+
+      <div class="flex flex-wrap gap-2">
+        <button data-cat="Semua" class="cat-filter px-3.5 py-2 rounded-xl text-xs font-bold bg-brand-primary text-white transition">Semua</button>
+        <button data-cat="Bahari" class="cat-filter px-3.5 py-2 rounded-xl text-xs font-bold bg-white text-slate-600 border border-slate-200 hover:border-brand-primary transition">Bahari</button>
+        <button data-cat="Perbukitan" class="cat-filter px-3.5 py-2 rounded-xl text-xs font-bold bg-white text-slate-600 border border-slate-200 hover:border-brand-primary transition">Perbukitan</button>
+        <button data-cat="Budaya" class="cat-filter px-3.5 py-2 rounded-xl text-xs font-bold bg-white text-slate-600 border border-slate-200 hover:border-brand-primary transition">Budaya</button>
+        <button data-cat="Olahraga" class="cat-filter px-3.5 py-2 rounded-xl text-xs font-bold bg-white text-slate-600 border border-slate-200 hover:border-brand-primary transition">Olahraga</button>
+      </div>
+    </div>
+
+    <div id="destinationsGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6"></div>
+  </section>
+
+  <!-- ==================== PETA RUTE INTERAKTIF ==================== -->
+  <section id="peta" class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 reveal">
+    <div class="bg-white rounded-3xl border border-slate-200/80 shadow-sm p-5 sm:p-8">
+      <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4 mb-6">
+        <div>
+          <span class="text-xs font-bold uppercase tracking-wider text-brand-primary">Navigasi Perjalanan</span>
+          <h2 class="font-display text-2xl sm:text-3xl font-extrabold text-brand-dark mt-1">Peta Rute Kawasan Mandalika</h2>
+          <p class="text-sm text-slate-600 mt-1">Jarak dan estimasi waktu tempuh otomatis berubah sesuai pilihan titik <strong>Dari</strong> dan <strong>Tujuan</strong> Anda.</p>
+        </div>
+
+        <div class="grid grid-cols-2 sm:grid-cols-3 gap-3 text-center">
+          <div class="px-4 py-2.5 rounded-2xl bg-brand-soft border border-brand-primary/15">
+            <p class="text-[11px] font-semibold text-slate-500">Estimasi Jarak</p>
+            <p id="mapDistDisplay" class="text-lg font-extrabold text-brand-dark">0 km</p>
+          </div>
+          <div class="px-4 py-2.5 rounded-2xl bg-brand-soft border border-brand-primary/15">
+            <p class="text-[11px] font-semibold text-slate-500">Estimasi Waktu</p>
+            <p id="mapTimeDisplay" class="text-lg font-extrabold text-brand-dark">0 mnt</p>
+          </div>
+          <div class="col-span-2 sm:col-span-1 px-4 py-2.5 rounded-2xl bg-amber-50 border border-amber-200">
+            <p class="text-[11px] font-semibold text-amber-700">Kapasitas</p>
+            <p class="text-lg font-extrabold text-amber-900">19 Kursi</p>
+          </div>
+        </div>
+      </div>
+
+      <div id="map" class="border border-slate-200"></div>
+
+      <div class="flex flex-wrap items-center justify-between gap-3 mt-4 text-xs text-slate-500">
+        <div class="flex flex-wrap items-center gap-4">
+          <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-full bg-sun-500 inline-block"></span> Bazaar Mandalika (Hub Utama)</span>
+          <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-full bg-brand-primary inline-block"></span> 6 Destinasi Wisata</span>
+          <span class="flex items-center gap-1.5"><span class="w-5 h-1 rounded bg-brand-primary inline-block"></span> Garis Rute Aktif</span>
+        </div>
+        <span id="mapActiveRouteText" class="font-semibold text-brand-dark"></span>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== CARA NAIK & KEUNGGULAN ==================== -->
+  <section id="cara-naik" class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 pb-20 reveal">
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+      <div class="lg:col-span-7 bg-white rounded-3xl border border-slate-200/80 p-6 sm:p-8 shadow-sm">
+        <span class="text-xs font-bold uppercase tracking-wider text-brand-primary">Panduan Praktis</span>
+        <h2 class="font-display text-2xl font-extrabold text-brand-dark mt-1 mb-6">Cara Naik Mandalika Shuttle</h2>
+
+        <div class="space-y-5 relative before:absolute before:left-[17px] before:top-2 before:bottom-2 before:w-0.5 before:bg-brand-light">
+          <div class="flex gap-4 relative">
+            <div class="w-9 h-9 rounded-full bg-brand-primary text-white font-extrabold text-sm flex items-center justify-center shrink-0 z-10">1</div>
+            <div>
+              <h3 class="font-bold text-brand-dark text-sm sm:text-base">Pilih Rute, Tanggal & Jam</h3>
+              <p class="text-xs sm:text-sm text-slate-600 mt-0.5">Tentukan titik <strong>Dari</strong> dan <strong>Tujuan</strong>, lalu pilih jam keberangkatan yang sesuai.</p>
+            </div>
+          </div>
+          <div class="flex gap-4 relative">
+            <div class="w-9 h-9 rounded-full bg-brand-primary text-white font-extrabold text-sm flex items-center justify-center shrink-0 z-10">2</div>
+            <div>
+              <h3 class="font-bold text-brand-dark text-sm sm:text-base">Pilih Kursi & Terima E-Tiket</h3>
+              <p class="text-xs sm:text-sm text-slate-600 mt-0.5">Pilih nomor kursi pada denah 19 kursi, lengkapi data, lalu data tiket otomatis tercatat dan E-Tiket QR Code langsung muncul.</p>
+            </div>
+          </div>
+          <div class="flex gap-4 relative">
+            <div class="w-9 h-9 rounded-full bg-brand-primary text-white font-extrabold text-sm flex items-center justify-center shrink-0 z-10">3</div>
+            <div>
+              <h3 class="font-bold text-brand-dark text-sm sm:text-base">Check-in di Bazaar Mandalika</h3>
+              <p class="text-xs sm:text-sm text-slate-600 mt-0.5">Tunjukkan QR Code E-Tiket kepada petugas armada sebelum keberangkatan.</p>
+            </div>
+          </div>
+          <div class="flex gap-4 relative">
+            <div class="w-9 h-9 rounded-full bg-sun-500 text-white font-extrabold text-sm flex items-center justify-center shrink-0 z-10">4</div>
+            <div>
+              <h3 class="font-bold text-brand-dark text-sm sm:text-base">Nikmati Liburan Tanpa Repot</h3>
+              <p class="text-xs sm:text-sm text-slate-600 mt-0.5">Duduk nyaman di dalam mikrobus ber-AC sambil menikmati pesisir selatan Lombok.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="lg:col-span-5 bg-gradient-to-br from-brand-dark to-brand-primary text-white rounded-3xl p-6 sm:p-8 shadow-lg">
+        <span class="inline-block px-3 py-1 rounded-full bg-white/15 text-[11px] font-bold uppercase tracking-wider mb-3">Tarif Resmi Terpadu</span>
+        <h2 class="font-display text-4xl font-extrabold text-sun-400">Rp 25.000</h2>
+        <p class="text-sm text-teal-100 mt-1 mb-6">Per penumpang untuk sekali perjalanan antar titik wisata Kawasan Mandalika.</p>
+
+        <ul class="space-y-3 text-sm text-teal-50">
+          <li class="flex items-center gap-2.5"><i class="fa-solid fa-circle-check text-sun-400"></i> Armada Mikrobus ber-AC nyaman (19 kursi)</li>
+          <li class="flex items-center gap-2.5"><i class="fa-solid fa-circle-check text-sun-400"></i> Pengemudi ramah & berpengalaman</li>
+          <li class="flex items-center gap-2.5"><i class="fa-solid fa-circle-check text-sun-400"></i> Jadwal teratur setiap 30 menit</li>
+          <li class="flex items-center gap-2.5"><i class="fa-solid fa-circle-check text-sun-400"></i> E-Tiket QR Code tersimpan otomatis</li>
+        </ul>
+
+        <a href="#jadwal" class="mt-7 w-full py-3 rounded-xl bg-sun-500 hover:bg-sun-600 text-white font-bold text-sm transition flex items-center justify-center gap-2 shadow-md">
+          <i class="fa-solid fa-ticket"></i> Pesan Tiket Sekarang
+        </a>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== FOOTER ==================== -->
+  <footer class="bg-brand-dark text-teal-100 py-10">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-center sm:text-left">
+      <div>
+        <p class="font-display font-extrabold text-white text-base">Mandalika Shuttle</p>
+        <p class="text-xs text-teal-200/80 mt-0.5">Layanan Transportasi Wisata Resmi • Bazaar Mandalika, Lombok Tengah, NTB</p>
+      </div>
+      <div class="flex items-center gap-4 text-xs text-teal-200/80">
+        <span><i class="fa-regular fa-clock mr-1"></i> 08.00–20.00 WITA</span>
+        <span>•</span>
+        <span>© 2026 Mandalika Shuttle</span>
+      </div>
+    </div>
+  </footer>
+
+  <!-- ==================== MODAL PEMESANAN + DENAH 19 KURSI ==================== -->
+  <div id="bookingModal" class="hidden fixed inset-0 z-[100] bg-slate-900/65 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
+    <div class="modal-pop bg-white rounded-3xl max-w-2xl w-full shadow-2xl border border-slate-200 overflow-hidden my-6">
+      <div class="bg-brand-primary text-white p-5 flex items-center justify-between">
+        <div>
+          <p class="text-[11px] uppercase tracking-wider text-teal-100 font-semibold">Pemesanan Tiket</p>
+          <h3 id="modalRouteTitle" class="font-display text-lg font-extrabold">Bazaar Mandalika → Pantai Kuta</h3>
+        </div>
+        <button id="closeBookingModal" class="w-9 h-9 rounded-full bg-white/15 hover:bg-white/25 flex items-center justify-center transition">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+
+      <form id="bookingForm" class="p-5 sm:p-6 space-y-5 max-h-[80vh] overflow-y-auto">
+        <div class="flex flex-wrap items-center justify-between gap-2 p-3.5 rounded-2xl bg-brand-soft border border-brand-primary/15 text-xs">
+          <span><i class="fa-regular fa-calendar mr-1 text-brand-primary"></i> <strong id="modalScheduleInfo">-</strong></span>
+          <span><i class="fa-solid fa-tag mr-1 text-brand-primary"></i> <strong>Rp 25.000 / kursi</strong></span>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Nama Lengkap *</label>
+            <input type="text" id="custName" required placeholder="Contoh: Raka Pratama"
+              class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-brand-primary outline-none text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Nomor WhatsApp *</label>
+            <input type="tel" id="custPhone" required placeholder="08xxxxxxxxxx"
+              class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-brand-primary outline-none text-sm" />
+          </div>
+          <div class="sm:col-span-2">
+            <label class="block text-xs font-bold text-slate-700 mb-1">Email (Gmail) *</label>
+            <input type="email" id="custEmail" required placeholder="nama@gmail.com"
+              class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-brand-primary outline-none text-sm" />
+          </div>
+        </div>
+
+        <!-- Denah 19 Kursi -->
+        <div>
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+            <label class="text-xs font-bold text-slate-700">Pilih Nomor Kursi (Maks. 6 kursi) *</label>
+            <div class="flex items-center gap-3 text-[11px] text-slate-500">
+              <span class="flex items-center gap-1"><span class="w-3 h-3 rounded bg-white border border-slate-300"></span> Kosong</span>
+              <span class="flex items-center gap-1"><span class="w-3 h-3 rounded bg-brand-primary"></span> Dipilih</span>
+              <span class="flex items-center gap-1"><span class="w-3 h-3 rounded bg-slate-200"></span> Terisi</span>
+            </div>
+          </div>
+
+          <div class="bg-slate-50 border border-slate-200 rounded-2xl p-4">
+            <div class="flex justify-end mb-3">
+              <span class="px-3 py-1 rounded-lg bg-slate-200 text-slate-600 text-[10px] font-bold uppercase tracking-wider">
+                <i class="fa-solid fa-steering-wheel mr-1"></i> Pengemudi
+              </span>
+            </div>
+            <div id="seatGrid" class="grid grid-cols-4 gap-2 max-w-xs mx-auto"></div>
+          </div>
+          <p id="selectedSeatsLabel" class="text-xs text-slate-600 mt-2 font-semibold">Kursi dipilih: <span class="text-brand-primary">Belum ada</span></p>
+        </div>
+
+        <!-- Ringkasan Harga -->
+        <div class="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-slate-200">
+          <div>
+            <p class="text-xs text-slate-500">Total Pembayaran</p>
+            <p id="bookingTotalPrice" class="text-xl font-extrabold text-brand-dark">Rp 0</p>
+          </div>
+          <button type="submit" id="submitBookingBtn"
+            class="px-6 py-3 rounded-xl bg-brand-primary hover:bg-brand-hover text-white font-bold text-sm shadow-md transition flex items-center gap-2 disabled:opacity-60">
+            <i class="fa-solid fa-check-circle"></i> Konfirmasi & Pesan Tiket
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL E-TIKET DIGITAL ==================== -->
+  <div id="ticketModal" class="hidden fixed inset-0 z-[110] bg-slate-900/70 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
+    <div class="modal-pop bg-white rounded-3xl max-w-md w-full shadow-2xl overflow-hidden my-6">
+      <div id="ticketPrintArea" class="p-6">
+        <div class="flex items-center justify-between pb-4 border-b border-dashed border-slate-300">
+          <div>
+            <p class="text-[11px] font-bold uppercase tracking-wider text-brand-primary">E-Tiket Resmi</p>
+            <h3 class="font-display text-xl font-extrabold text-brand-dark">Mandalika Shuttle</h3>
+          </div>
+          <span id="ticketCodeBadge" class="px-3 py-1 rounded-lg bg-brand-light text-brand-primary font-extrabold text-xs">MS-0000</span>
+        </div>
+
+        <div class="my-5 flex justify-center">
+          <div id="ticketQrCode" class="p-3 bg-white rounded-2xl border border-slate-200 shadow-sm"></div>
+        </div>
+
+        <div class="space-y-2.5 text-sm bg-brand-soft rounded-2xl p-4 border border-brand-primary/15">
+          <div class="flex justify-between"><span class="text-slate-500">Nama</span><strong id="tkName" class="text-brand-dark text-right">-</strong></div>
+          <div class="flex justify-between"><span class="text-slate-500">Rute</span><strong id="tkRoute" class="text-brand-dark text-right">-</strong></div>
+          <div class="flex justify-between"><span class="text-slate-500">Jadwal</span><strong id="tkSchedule" class="text-brand-dark text-right">-</strong></div>
+          <div class="flex justify-between"><span class="text-slate-500">Kursi</span><strong id="tkSeats" class="text-brand-primary text-right">-</strong></div>
+          <div class="flex justify-between pt-2 border-t border-brand-primary/15"><span class="text-slate-500">Total Bayar</span><strong id="tkTotal" class="text-brand-dark text-base">-</strong></div>
+        </div>
+
+        <p class="text-[11px] text-center text-slate-500 mt-4">Data tiket Anda telah tersimpan ke sistem Spreadsheet kami. Tunjukkan QR Code ini kepada petugas saat check-in.</p>
+      </div>
+
+      <div class="px-6 pb-6 flex gap-2.5 no-print">
+        <button onclick="window.print()" class="flex-1 py-2.5 rounded-xl bg-brand-primary hover:bg-brand-hover text-white font-bold text-xs sm:text-sm transition flex items-center justify-center gap-2">
+          <i class="fa-solid fa-print"></i> Cetak / PDF
+        </button>
+        <button id="closeTicketModal" class="flex-1 py-2.5 rounded-xl border border-slate-200 hover:bg-slate-50 text-slate-700 font-bold text-xs sm:text-sm transition">
+          Tutup
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL TIKET SAYA ==================== -->
+  <div id="myTicketsModal" class="hidden fixed inset-0 z-[105] bg-slate-900/65 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
+    <div class="modal-pop bg-white rounded-3xl max-w-lg w-full shadow-2xl overflow-hidden my-6">
+      <div class="bg-brand-dark text-white p-5 flex items-center justify-between">
+        <h3 class="font-display text-lg font-extrabold"><i class="fa-solid fa-ticket mr-2 text-sun-400"></i>Tiket Saya</h3>
+        <button id="closeMyTicketsModal" class="w-9 h-9 rounded-full bg-white/15 hover:bg-white/25 flex items-center justify-center transition">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+      <div id="myTicketsList" class="p-5 space-y-3 max-h-[65vh] overflow-y-auto"></div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL ADUAN & SARAN ==================== -->
+  <div id="feedbackModal" class="hidden fixed inset-0 z-[105] bg-slate-900/65 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
+    <div class="modal-pop bg-white rounded-3xl max-w-lg w-full shadow-2xl overflow-hidden my-6">
+      <div class="bg-brand-primary text-white p-5 flex items-center justify-between">
+        <div>
+          <p class="text-[11px] uppercase tracking-wider text-teal-100 font-semibold">Layanan Pelanggan</p>
+          <h3 class="font-display text-lg font-extrabold">Aduan & Saran</h3>
+        </div>
+        <button id="closeFeedbackModal" class="w-9 h-9 rounded-full bg-white/15 hover:bg-white/25 flex items-center justify-center transition">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+
+      <form id="feedbackForm" class="p-5 sm:p-6 space-y-4">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Nama *</label>
+            <input type="text" id="fbName" required placeholder="Nama Anda"
+              class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-brand-primary outline-none text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">No. WA / Email *</label>
+            <input type="text" id="fbContact" required placeholder="08xx / email"
+              class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-brand-primary outline-none text-sm" />
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">Kategori *</label>
+          <select id="fbCategory" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-brand-primary outline-none text-sm font-semibold text-brand-dark">
+            <option value="Saran">Saran & Masukan</option>
+            <option value="Aduan Armada">Aduan Armada / Fasilitas</option>
+            <option value="Aduan Jadwal">Aduan Keterlambatan / Jadwal</option>
+            <option value="Aduan Pelayanan">Aduan Pelayanan Petugas</option>
+            <option value="Lainnya">Lainnya</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">Pesan Aduan / Saran *</label>
+          <textarea id="fbMessage" rows="4" required placeholder="Tuliskan aduan atau saran Anda untuk peningkatan layanan kami..."
+            class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-brand-primary outline-none text-sm"></textarea>
+        </div>
+
+        <button type="submit" id="submitFeedbackBtn"
+          class="w-full py-3 rounded-xl bg-brand-primary hover:bg-brand-hover text-white font-bold text-sm shadow-md transition flex items-center justify-center gap-2 disabled:opacity-60">
+          <i class="fa-solid fa-paper-plane"></i> Kirim Aduan & Saran
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== TOAST NOTIFIKASI ==================== -->
+  <div id="toast" class="hidden fixed bottom-6 right-6 z-[150] px-5 py-3.5 rounded-2xl bg-brand-dark text-white text-sm font-semibold shadow-xl flex items-center gap-2.5">
+    <i class="fa-solid fa-circle-check text-sun-400"></i>
+    <span id="toastText">Berhasil!</span>
+  </div>
+
+  <!-- ==================== JAVASCRIPT + INTEGRASI SPREADSHEET ==================== -->
+  <script>
+    // =========================================================================
+    // INTEGRASI GOOGLE SPREADSHEET (Apps Script Web App)
+    // =========================================================================
+    const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbwkRB12AUjpl_nKdpzmWqbefO20lOt4ZEdBXg-e8XhrCVvi9n7NoIV_QFPgPyalXrU0/exec";
+
+    // 1. Panggil ini saat user berhasil pesan tiket
+    async function kirimTiketKeServer(payloadTiket) {
+      await fetch(SCRIPT_URL, {
+        method: "POST",
+        mode: "no-cors",
+        headers: { "Content-Type": "text/plain" },
+        body: JSON.stringify({ type: "tiket", ...payloadTiket })
+      });
+    }
+
+    // 2. Panggil ini saat user mengirim form Aduan & Saran
+    async function kirimAduanKeServer(payloadAduan) {
+      await fetch(SCRIPT_URL, {
+        method: "POST",
+        mode: "no-cors",
+        headers: { "Content-Type": "text/plain" },
+        body: JSON.stringify({ type: "aduan", ...payloadAduan })
+      });
+    }
+
+    // =========================================================================
+    // DATA DESTINASI & TITIK RUTE
+    // =========================================================================
+    const PRICE_PER_SEAT = 25000;
+    const STOPS = [
+      { id: "bazaar", name: "Bazaar Mandalika (Hub)", short: "HUB", cat: "Hub", lat: -8.8902, lng: 116.2954, isHub: true, desc: "Titik kumpul dan keberangkatan utama Mandalika Shuttle." },
+      { id: "kuta", name: "Pantai Kuta Mandalika", short: "KTA", cat: "Bahari", lat: -8.8950, lng: 116.2830, img: "https://images.unsplash.com/photo-1518509562904-e7ef99cdcc86?auto=format&fit=crop&w=800&q=80", desc: "Pantai ikonik berpasir merica putih dengan deretan kafe tepi laut." },
+      { id: "tanjung-aan", name: "Pantai Tanjung Aan", short: "TJA", cat: "Bahari", lat: -8.9094, lng: 116.3228, img: "https://images.unsplash.com/photo-1506929562872-bb421503ef21?auto=format&fit=crop&w=800&q=80", desc: "Teluk berair biru jernih dengan pasir lembut seperti tepung dan merica." },
+      { id: "merese", name: "Bukit Merese", short: "MRS", cat: "Perbukitan", lat: -8.9165, lng: 116.3182, img: "https://images.unsplash.com/photo-1501785888041-af3ef285b470?auto=format&fit=crop&w=800&q=80", desc: "Spot terbaik menikmati matahari terbenam dengan panorama laut selatan." },
+      { id: "seger", name: "Pantai Seger", short: "SGR", cat: "Bahari", lat: -8.9038, lng: 116.2995, img: "https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=800&q=80", desc: "Terkenal dengan tradisi Bau Nyale, patung Putri Mandalika, dan ombak selancar." },
+      { id: "sade", name: "Desa Adat Sade", short: "SDE", cat: "Budaya", lat: -8.8394, lng: 116.2921, img: "https://images.unsplash.com/photo-1537996194471-e657df975ab4?auto=format&fit=crop&w=800&q=80", desc: "Perkampungan tradisional Suku Sasak dengan rumah adat dan tenun songket." },
+      { id: "sirkuit", name: "Sirkuit Mandalika", short: "SRK", cat: "Olahraga", lat: -8.8959, lng: 116.3054, img: "https://images.unsplash.com/photo-1568605117036-5fe5e7bab0b7?auto=format&fit=crop&w=800&q=80", desc: "Lintasan balap internasional MotoGP berlatar perbukitan dan lautan." }
+    ];
+
+    const TIMES = ["08:00", "08:30", "09:00", "09:30", "10:00", "10:30", "11:00", "11:30", "12:00", "13:00", "13:30", "14:00", "14:30", "15:00", "15:30", "16:00", "16:30", "17:00", "17:30", "18:00", "18:30", "19:00", "19:30", "20:00"];
+
+    // State aplikasi
+    let activeBooking = null;
+    let selectedSeats = [];
+    let myTickets = JSON.parse(localStorage.getItem("mandalika_tickets") || "[]");
+    let map, routeLine;
+
+    // Helper
+    const formatRp = (n) => "Rp " + n.toLocaleString("id-ID");
+    const getStop = (id) => STOPS.find(s => s.id === id) || STOPS[0];
+
+    function showToast(msg) {
+      const t = document.getElementById("toast");
+      document.getElementById("toastText").textContent = msg;
+      t.classList.remove("hidden");
+      setTimeout(() => t.classList.add("hidden"), 3200);
+    }
+
+    function haversineKm(a, b) {
+      const R = 6371;
+      const dLat = (b.lat - a.lat) * Math.PI / 180;
+      const dLng = (b.lng - a.lng) * Math.PI / 180;
+      const x = Math.sin(dLat/2)**2 + Math.cos(a.lat*Math.PI/180)*Math.cos(b.lat*Math.PI/180)*Math.sin(dLng/2)**2;
+      return +(R * 2 * Math.atan2(Math.sqrt(x), Math.sqrt(1-x)) * 1.35).toFixed(1);
+    }
+
+    // Inisialisasi Dropdown & Tanggal
+    function initPlanner() {
+      const fromSel = document.getElementById("planFrom");
+      const toSel = document.getElementById("planTo");
+      const timeSel = document.getElementById("planTime");
+
+      STOPS.forEach(s => {
+        fromSel.add(new Option(s.name, s.id));
+        toSel.add(new Option(s.name, s.id));
+      });
+      fromSel.value = "bazaar";
+      toSel.value = "kuta";
+
+      TIMES.forEach(t => timeSel.add(new Option(t + " WITA", t)));
+      timeSel.value = "09:00";
+
+      const today = new Date().toISOString().split("T")[0];
+      const dateInput = document.getElementById("planDate");
+      dateInput.value = today;
+      dateInput.min = today;
+    }
+
+    // Render Destinasi
+    function renderDestinations(filterCat = "Semua") {
+      const grid = document.getElementById("destinationsGrid");
+      const items = STOPS.filter(s => !s.isHub && (filterCat === "Semua" || s.cat === filterCat));
+      grid.innerHTML = items.map(d => `
+        <div class="bg-white rounded-2xl overflow-hidden border border-slate-200/80 shadow-sm hover:shadow-lg transition group flex flex-col">
+          <div class="relative h-48 overflow-hidden">
+            <img src="${d.img}" alt="${d.name}" class="w-full h-full object-cover group-hover:scale-105 transition duration-500" loading="lazy" />
+            <span class="absolute top-3 left-3 px-2.5 py-1 rounded-full bg-white/90 text-brand-dark text-[11px] font-bold">${d.cat}</span>
+          </div>
+          <div class="p-5 flex-1 flex flex-col">
+            <h3 class="font-display text-lg font-extrabold text-brand-dark">${d.name}</h3>
+            <p class="text-xs text-slate-600 mt-1.5 flex-1 leading-relaxed">${d.desc}</p>
+            <button onclick="selectDestination('${d.id}')" class="mt-4 w-full py-2.5 rounded-xl bg-brand-light hover:bg-brand-primary text-brand-primary hover:text-white font-bold text-xs transition flex items-center justify-center gap-1.5">
+              <i class="fa-solid fa-route"></i> Lihat Jadwal ke Sini
+            </button>
+          </div>
+        </div>
+      `).join("");
+    }
+
+    window.selectDestination = (destId) => {
+      document.getElementById("planTo").value = destId;
+      if (document.getElementById("planFrom").value === destId) {
+        document.getElementById("planFrom").value = "bazaar";
+      }
+      renderSchedules();
+      updateMapRoute();
+      document.getElementById("jadwal").scrollIntoView({ behavior: "smooth" });
+    };
+
+    // Render Jadwal
+    function renderSchedules() {
+      const fromId = document.getElementById("planFrom").value;
+      const toId = document.getElementById("planTo").value;
+      const date = document.getElementById("planDate").value;
+      const selectedTime = document.getElementById("planTime").value;
+
+      const from = getStop(fromId);
+      const to = getStop(toId);
+      const container = document.getElementById("scheduleResults");
+
+      if (fromId === toId) {
+        document.getElementById("scheduleSummaryText").textContent = "Titik awal dan tujuan tidak boleh sama.";
+        container.innerHTML = `<div class="col-span-full p-8 text-center bg-amber-50 rounded-2xl border border-amber-200 text-amber-800 font-semibold text-sm">Silakan pilih titik tujuan yang berbeda dari titik keberangkatan.</div>`;
+        return;
+      }
+
+      const dist = haversineKm(from, to);
+      const estMin = Math.max(8, Math.round(dist * 2.5));
+      document.getElementById("scheduleSummaryText").textContent = `${from.name} →${to.name} • Tanggal ${date} • Estimasi ${estMin} menit`;
+
+      const startIdx = Math.max(0, TIMES.indexOf(selectedTime));
+      const shownTimes = TIMES.slice(startIdx, startIdx + 6);
+
+      container.innerHTML = shownTimes.map((t, i) => {
+        const sisa = Math.max(4, 19 - ((startIdx + i * 3) % 11));
+        return `
+          <div class="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-sm hover:border-brand-primary transition flex flex-col justify-between">
+            <div>
+              <div class="flex items-center justify-between mb-3">
+                <span class="px-2.5 py-1 rounded-lg bg-brand-light text-brand-primary font-extrabold text-xs">${t} WITA</span>
+                <span class="text-[11px] font-semibold text-slate-500"><i class="fa-solid fa-chair mr-1 text-brand-primary"></i> ${sisa} kursi tersedia</span>
+              </div>
+              <p class="text-sm font-extrabold text-brand-dark">${from.short} →${to.short}</p>
+              <p class="text-xs text-slate-500 mt-0.5">${from.name} ke${to.name}</p>
+              <p class="text-[11px] text-slate-500 mt-2"><i class="fa-regular fa-clock mr-1"></i> Estimasi ±${estMin} mnt (${dist} km)</p>
+            </div>
+            <div class="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between">
+              <span class="font-extrabold text-brand-dark text-sm">Rp 25.000</span>
+              <button onclick="openBooking('${fromId}','${toId}','${date}','${t}')"
+                class="px-4 py-2 rounded-xl bg-brand-primary hover:bg-brand-hover text-white font-bold text-xs transition">
+                Pilih Kursi
+              </button>
+            </div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    // Peta Leaflet
+    function initMap() {
+      map = L.map("map").setView([-8.8902, 116.300], 12);
+      L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+        attribution: "© OpenStreetMap"
+      }).addTo(map);
+
+      STOPS.forEach(s => {
+        const icon = L.divIcon({
+          className: "",
+          html: `<div class="custom-pin w-9 h-9 ${s.isHub ? 'bg-sun-500' : 'bg-brand-primary'}">${s.short}</div>`, iconSize: [36, 36], iconAnchor: [18, 18] }); L.marker([s.lat, s.lng], { icon }).addTo(map) .bindPopup(`<strong>${s.name}</strong><br><span style="font-size:12px">${s.desc}</span>`);
+      });
+
+      updateMapRoute();
+    }
+
+    function updateMapRoute() {
+      if (!map) return;
+      const from = getStop(document.getElementById("planFrom").value);
+      const to = getStop(document.getElementById("planTo").value);
+      const dist = haversineKm(from, to);
+      const estMin = from.id === to.id ? 0 : Math.max(8, Math.round(dist * 2.5));
+
+      document.getElementById("mapDistDisplay").textContent = dist + " km";
+      document.getElementById("mapTimeDisplay").textContent = estMin + " mnt";
+      document.getElementById("mapActiveRouteText").textContent = `${from.name} →${to.name}`;
+
+      if (routeLine) map.removeLayer(routeLine);
+      routeLine = L.polyline([[from.lat, from.lng], [to.lat, to.lng]], {
+        color: "#0f766e", weight: 5, opacity: 0.85, dashArray: "8,8"
+      }).addTo(map);
+
+      if (from.id !== to.id) {
+        map.fitBounds(routeLine.getBounds(), { padding: [50, 50] });
+      }
+    }
+
+    // Modal Pemesanan & Denah 19 Kursi
+    window.openBooking = (fromId, toId, date, time) => {
+      const from = getStop(fromId);
+      const to = getStop(toId);
+      activeBooking = { from, to, date, time };
+      selectedSeats = [];
+
+      document.getElementById("modalRouteTitle").textContent = `${from.name} →${to.name}`;
+      document.getElementById("modalScheduleInfo").textContent = `${date} •${time} WITA`;
+      renderSeats();
+      updateSeatSummary();
+      document.getElementById("bookingModal").classList.remove("hidden");
+    };
+
+    function renderSeats() {
+      const grid = document.getElementById("seatGrid");
+      const occupied = [3, 8, 12]; // simulasi kursi sudah terisi
+      grid.innerHTML = Array.from({ length: 19 }, (_, idx) => {
+        const num = idx + 1;
+        const isOcc = occupied.includes(num);
+        const isSel = selectedSeats.includes(num);
+        return `
+          <button type="button" ${isOcc ? "disabled" : ""} onclick="toggleSeat(${num})"
+            class="seat-btn h-10 rounded-xl border text-xs font-extrabold ${
+              isOcc
+                ? "bg-slate-200 border-slate-200 text-slate-400 cursor-not-allowed"
+                : isSel
+                  ? "bg-brand-primary border-brand-primary text-white shadow"
+                  : "bg-white border-slate-300 text-brand-dark hover:border-brand-primary"
+            }">
+            ${num}
+          </button>
+        `;
+      }).join("");
+    }
+
+    window.toggleSeat = (num) => {
+      if (selectedSeats.includes(num)) {
+        selectedSeats = selectedSeats.filter(n => n !== num);
+      } else {
+        if (selectedSeats.length >= 6) return showToast("Maksimal 6 kursi per transaksi.");
+        selectedSeats.push(num);
+        selectedSeats.sort((a, b) => a - b);
+      }
+      renderSeats();
+      updateSeatSummary();
+    };
+
+    function updateSeatSummary() {
+      document.getElementById("selectedSeatsLabel").innerHTML =
+        `Kursi dipilih: <span class="text-brand-primary">${selectedSeats.length ? selectedSeats.join(", ") : "Belum ada"}</span>`;
+      document.getElementById("bookingTotalPrice").textContent = formatRp(selectedSeats.length * PRICE_PER_SEAT);
+    }
+
+    // Submit Form Tiket -> Kirim ke Spreadsheet
+    document.getElementById("bookingForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      if (!selectedSeats.length) return showToast("Pilih minimal 1 kursi terlebih dahulu.");
+
+      const btn = document.getElementById("submitBookingBtn");
+      btn.disabled = true;
+      btn.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> Mengirim...`;
+
+      const kode = "MS-" + Math.floor(100000 + Math.random() * 900000);
+      const total = selectedSeats.length * PRICE_PER_SEAT;
+      const ticketData = {
+        kode,
+        nama: document.getElementById("custName").value.trim(),
+        telepon: document.getElementById("custPhone").value.trim(),
+        email: document.getElementById("custEmail").value.trim(),
+        asal: activeBooking.from.name,
+        tujuan: activeBooking.to.name,
+        rute: `${activeBooking.from.name} →${activeBooking.to.name}`,
+        tanggal: activeBooking.date,
+        jam: activeBooking.time + " WITA",
+        kursi: selectedSeats.join(", "),
+        jumlahKursi: selectedSeats.length,
+        totalHarga: total,
+        waktuPesan: new Date().toLocaleString("id-ID")
+      };
+
+      try {
+        await kirimTiketKeServer(ticketData);
+        myTickets.unshift(ticketData);
+        localStorage.setItem("mandalika_tickets", JSON.stringify(myTickets));
+        updateTicketBadge();
+
+        document.getElementById("bookingModal").classList.add("hidden");
+        document.getElementById("bookingForm").reset();
+        showETicket(ticketData);
+        showToast("Tiket berhasil dipesan & tercatat di Spreadsheet!");
+      } catch (err) {
+        showToast("Gagal mengirim data ke server. Silakan coba lagi.");
+      } finally {
+        btn.disabled = false;
+        btn.innerHTML = `<i class="fa-solid fa-check-circle"></i> Konfirmasi & Pesan Tiket`;
+      }
+    });
+
+    // Tampilkan E-Tiket QR Code
+    function showETicket(tk) {
+      document.getElementById("ticketCodeBadge").textContent = tk.kode;
+      document.getElementById("tkName").textContent = tk.nama;
+      document.getElementById("tkRoute").textContent = tk.rute;
+      document.getElementById("tkSchedule").textContent = `${tk.tanggal} (${tk.jam})`;
+      document.getElementById("tkSeats").textContent = `Kursi ${tk.kursi}`; document.getElementById("tkTotal").textContent = formatRp(tk.totalHarga);  const qrEl = document.getElementById("ticketQrCode"); qrEl.innerHTML = ""; new QRCode(qrEl, { text: `${tk.kode}|${tk.nama}\vert{}${tk.tanggal}|${tk.jam}\vert{}Kursi:${tk.kursi}`,
+        width: 150,
+        height: 150,
+        colorDark: "#063d3a",
+        colorLight: "#ffffff"
+      });
+
+      document.getElementById("ticketModal").classList.remove("hidden");
+    }
+
+    function updateTicketBadge() {
+      const badge = document.getElementById("ticketCountBadge");
+      if (myTickets.length > 0) {
+        badge.textContent = myTickets.length;
+        badge.classList.remove("hidden");
+        badge.classList.add("flex");
+      } else {
+        badge.classList.add("hidden");
+        badge.classList.remove("flex");
+      }
+    }
+
+    function openMyTickets() {
+      const list = document.getElementById("myTicketsList");
+      if (!myTickets.length) {
+        list.innerHTML = `<p class="text-center text-sm text-slate-500 py-6">Belum ada tiket yang dipesan.</p>`;
+      } else {
+        list.innerHTML = myTickets.map((tk, i) => `
+          <div class="p-4 rounded-2xl border border-slate-200 bg-brand-soft/60 flex items-center justify-between gap-3">
+            <div class="text-xs space-y-0.5">
+              <p class="font-extrabold text-brand-primary">${tk.kode} • ${tk.tanggal}${tk.jam}</p>
+              <p class="font-bold text-brand-dark">${tk.rute}</p>
+              <p class="text-slate-600">${tk.nama} • Kursi ${tk.kursi}</p>
+            </div>
+            <button onclick='showETicket(myTickets[${i}])' class="px-3 py-2 rounded-xl bg-brand-primary text-white text-xs font-bold shrink-0">
+              QR
+            </button>
+          </div>
+        `).join("");
+      }
+      document.getElementById("myTicketsModal").classList.remove("hidden");
+    }
+
+    // Submit Form Aduan & Saran -> Kirim ke Spreadsheet
+    document.getElementById("feedbackForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const btn = document.getElementById("submitFeedbackBtn");
+      btn.disabled = true;
+      btn.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> Mengirim...`;
+
+      const payloadAduan = {
+        nama: document.getElementById("fbName").value.trim(),
+        kontak: document.getElementById("fbContact").value.trim(),
+        kategori: document.getElementById("fbCategory").value,
+        pesan: document.getElementById("fbMessage").value.trim(),
+        waktuKirim: new Date().toLocaleString("id-ID")
+      };
+
+      try {
+        await kirimAduanKeServer(payloadAduan);
+        document.getElementById("feedbackForm").reset();
+        document.getElementById("feedbackModal").classList.add("hidden");
+        showToast("Aduan & saran Anda berhasil dikirim ke Spreadsheet!");
+      } catch (err) {
+        showToast("Gagal mengirim aduan. Silakan coba lagi.");
+      } finally {
+        btn.disabled = false;
+        btn.innerHTML = `<i class="fa-solid fa-paper-plane"></i> Kirim Aduan & Saran`;
+      }
+    });
+
+    // Event Listeners
+    document.getElementById("plannerForm").addEventListener("submit", (e) => {
+      e.preventDefault();
+      renderSchedules();
+      updateMapRoute();
+      document.getElementById("jadwal").scrollIntoView({ behavior: "smooth" });
+    });
+
+    document.getElementById("swapRouteBtn").addEventListener("click", () => {
+      const f = document.getElementById("planFrom");
+      const t = document.getElementById("planTo");
+      [f.value, t.value] = [t.value, f.value];
+      renderSchedules();
+      updateMapRoute();
+    });
+
+    document.querySelectorAll(".cat-filter").forEach(btn => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".cat-filter").forEach(b => {
+          b.className = "cat-filter px-3.5 py-2 rounded-xl text-xs font-bold bg-white text-slate-600 border border-slate-200 hover:border-brand-primary transition";
+        });
+        btn.className = "cat-filter px-3.5 py-2 rounded-xl text-xs font-bold bg-brand-primary text-white transition";
+        renderDestinations(btn.dataset.cat);
+      });
+    });
+
+    document.getElementById("mobileMenuBtn").addEventListener("click", () => {
+      document.getElementById("mobileMenu").classList.toggle("hidden");
+    });
+
+    document.getElementById("openMyTicketsBtn").addEventListener("click", openMyTickets);
+    document.getElementById("openMyTicketsMobileBtn").addEventListener("click", openMyTickets);
+    document.getElementById("closeMyTicketsModal").addEventListener("click", () => document.getElementById("myTicketsModal").classList.add("hidden"));
+
+    document.getElementById("openFeedbackBtn").addEventListener("click", () => document.getElementById("feedbackModal").classList.remove("hidden"));
+    document.getElementById("closeFeedbackModal").addEventListener("click", () => document.getElementById("feedbackModal").classList.add("hidden"));
+
+    document.getElementById("closeBookingModal").addEventListener("click", () => document.getElementById("bookingModal").classList.add("hidden"));
+    document.getElementById("closeTicketModal").addEventListener("click", () => document.getElementById("ticketModal").classList.add("hidden"));
+
+    // Scroll reveal
+    const observer = new IntersectionObserver(entries => {
+      entries.forEach(en => { if (en.isIntersecting) en.target.classList.add("visible"); });
+    }, { threshold: 0.1 });
+    document.querySelectorAll(".reveal").forEach(el => observer.observe(el));
+
+    // Jalankan saat halaman selesai dimuat
+    initPlanner();
+    renderDestinations();
+    renderSchedules();
+    initMap();
+    updateTicketBadge();
+  </script>
+</body>
+</html>
